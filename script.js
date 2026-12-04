@@ -6,7 +6,19 @@ $$('a[href]').forEach(a=>{const href=a.getAttribute('href'); if(href&&href.endsW
 const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add('visible')),{threshold:.12}); $$('.reveal').forEach(x=>io.observe(x));
 const slides=$$('.hero-slide'); let slide=0; const showSlide=n=>slides.forEach((s,i)=>s.style.opacity=i===n?'1':'0'); if(slides.length){showSlide(0); setInterval(()=>{slide=(slide+1)%slides.length;showSlide(slide)},5500)}
 $$('[data-lightbox]').forEach(el=>el.addEventListener('click',()=>{$('.lightbox img').src=el.dataset.lightbox;$('.lightbox').classList.add('open')})); $('.lightbox')?.addEventListener('click',e=>{if(e.target.closest('img'))return;$('.lightbox').classList.remove('open')});
-const form=$('#contactForm'); const toast=$('.toast'); form?.addEventListener('submit',e=>{e.preventDefault(); const data=new FormData(form); const email='rev.event.agency@gmail.com'; const subject=encodeURIComponent(`Заявка с сайта R.E.V.: ${data.get('type')||'событие'}`); const body=encodeURIComponent(`Имя: ${data.get('name')}\nКомпания: ${data.get('company')}\nEmail: ${data.get('email')}\nТип события: ${data.get('type')}\nСообщение: ${data.get('message')}`); window.location.href=`mailto:${email}?subject=${subject}&body=${body}`; if(toast){toast.textContent='Откроется почтовый клиент для отправки заявки.';toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),4500)}});
+const form=$('#contactForm'); const toast=$('.toast');
+const showToast=m=>{if(!toast)return;toast.textContent=m;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),6500)};
+form?.addEventListener('submit',async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(form)); const btn=form.querySelector('button[type=submit]'); const old=btn.textContent;
+  btn.disabled=true; btn.textContent='Отправляем…';
+  const subj=`Заявка с сайта R.E.V.: ${d.format||'мероприятие'}`;
+  const r=await revSend({_subject:subj,'Имя':d.name,'Организация':d.company||'—','Телефон / Telegram':d.contact,'Формат':d.format,'Дата':d.date||'—','Бюджет':d.budget||'—','Пожелания':d.message||'—'});
+  btn.disabled=false; btn.textContent=old;
+  if(r.ok){form.reset();showToast('Заявка отправлена! Мы свяжемся с вами.');return}
+  showToast(r.reason==='file'?'Сайт открыт как файл: прямая отправка работает только после публикации. Открываю почту…':'Не удалось отправить напрямую. Открываю почтовый клиент…');
+  const body=encodeURIComponent(`Имя: ${d.name}\nОрганизация: ${d.company||''}\nТелефон / Telegram: ${d.contact}\nФормат: ${d.format}\nДата: ${d.date||''}\nБюджет: ${d.budget||''}\nПожелания: ${d.message||''}`);
+  setTimeout(()=>{location.href=`mailto:${REV_MAIL}?subject=${encodeURIComponent(subj)}&body=${body}`},1400);
+});
 $$('[data-year]').forEach(x=>x.textContent=new Date().getFullYear());
 
 /* ===== Регистрация на событие ===== */
@@ -34,20 +46,35 @@ form.addEventListener('submit',async e=>{
   const rec={name:d.name.trim(),email:d.email.trim(),phone:(d.phone||'').trim(),role:d.role,date:new Date().toISOString()};
   regs.push(rec); save(regs); paint();
   const btn=form.querySelector('button[type=submit]'); btn.disabled=true; btn.textContent='Отправляем…';
-  let sent=false;
-  try{
-    const r=await fetch('https://formsubmit.co/ajax/'+MAIL,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({
-      _subject:'Новая регистрация: '+EVENT,_template:'table',_captcha:'false',
-      _autoresponse:`Здравствуйте, ${rec.name}! Вы зарегистрированы на событие «${EVENT}». Подробности мы пришлём на этот адрес. — команда R.E.V.`,
-      'Событие':EVENT,'Имя':rec.name,'email':rec.email,'Телефон':rec.phone||'—','Роль':rec.role})});
-    const j=await r.json(); sent=r.ok&&String(j.success)!=='false';
-  }catch(x){sent=false}
+  const res=await revSend({_subject:'Новая регистрация: '+EVENT,'Событие':EVENT,'Имя':rec.name,'email':rec.email,'Телефон':rec.phone||'—','Роль':rec.role},
+    `Здравствуйте, ${rec.name}! Вы зарегистрированы на событие «${EVENT}». Подробности мы пришлём на этот адрес. — команда R.E.V.`);
+  const sent=res.ok;
   btn.disabled=false; btn.textContent='Подтвердить регистрацию →';
   $('#regFormWrap').hidden=true; $('#regDone').hidden=false;
   $('#regDoneText').textContent=sent
     ? `Спасибо, ${rec.name}! Заявка отправлена организаторам, а на ${rec.email} придёт письмо с подтверждением.`
-    : `Спасибо, ${rec.name}! Заявка сохранена на этом устройстве, но письмо отправить не удалось. Напишите нам на ${MAIL}, чтобы подтвердить участие.`;
+    : (res.reason==='file'?`Заявка сохранена на этом устройстве. Письма не отправлены, потому что сайт открыт как файл: после публикации на хостинге они заработают. Пока можно написать на ${MAIL}.`:`Заявка сохранена на этом устройстве, но письмо отправить не удалось. Напишите нам на ${MAIL}, чтобы подтвердить участие.`);
   form.reset();
 });
 paint();
 })();
+
+/* ===== Тёмная тема ===== */
+(()=>{const root=document.documentElement,nav=$('.nav');if(!nav)return;
+const b=document.createElement('button');b.className='theme-toggle';b.type='button';b.setAttribute('aria-label','Переключить тему');
+const paint=()=>{const d=root.getAttribute('data-theme')==='dark';b.textContent=d?'☀':'☾';b.title=d?'Светлая тема':'Тёмная тема'};
+b.addEventListener('click',()=>{const n=root.getAttribute('data-theme')==='dark'?'light':'dark';root.setAttribute('data-theme',n);try{localStorage.setItem('rev_theme',n)}catch(e){}paint()});
+nav.insertBefore(b,$('.menu',nav));paint()})();
+
+/* ===== Отправка писем (общая) ===== */
+const REV_MAIL='rev.event.agency@gmail.com';
+async function revSend(fields,autoresponse){
+  if(location.protocol==='file:') return {ok:false,reason:'file'};
+  try{
+    const r=await fetch('https://formsubmit.co/ajax/'+REV_MAIL,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({_template:'table',_captcha:'false',...(autoresponse&&fields.email?{_autoresponse:autoresponse}:{}),...fields})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&String(j.success)!=='false') return {ok:true};
+    return {ok:false,reason:'service',message:j.message||''};
+  }catch(e){return {ok:false,reason:'network'}}
+}
