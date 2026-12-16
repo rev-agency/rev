@@ -24,11 +24,11 @@
 Сейчас форма формирует письмо через `mailto:`. Это не серверная отправка. Для полноценной отправки без почтового клиента позже можно подключить Formspree, Netlify Forms или собственный backend.
 
 ## Дизайн
-Палитра:
-- Deep Navy `#0B1F44`
-- Tiffany-inspired Accent `#4FC3CE`
+Палитра (по референсу «Единый визуальный язык»):
+- Deep Navy `#121F3A`
+- Steel Blue `#2C4A6B` / `#4F6D8F`
+- Silver Blue `#B8CADA`
 - Soft White `#F4F6F5`
-- Silver Gray `#B8C1CC`
 - Graphite `#1F2733`
 
 Шрифтовая пара: Playfair Display + Montserrat.

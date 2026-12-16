@@ -24,7 +24,7 @@ $$('[data-year]').forEach(x=>x.textContent=new Date().getFullYear());
 /* ===== Регистрация на событие ===== */
 (()=>{
 const modal=$('#regModal'); if(!modal) return;
-const EVENT='Мини-хакатон для школы Большого Физтеха', KEY='rev_event_regs_hackathon', MAIL='rev.event.agency@gmail.com';
+const EVENT='Бизнес-хакатон в Распределенном Лицее НИУ ВШЭ (январь 2027)', KEY='rev_event_regs_lyceum_2027', MAIL='rev.event.agency@gmail.com';
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}};
 const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}};
 const counter=$('#regCount'), form=$('#regForm'), err=$('#regError');
@@ -78,3 +78,12 @@ async function revSend(fields,autoresponse){
     return {ok:false,reason:'service',message:j.message||''};
   }catch(e){return {ok:false,reason:'network'}}
 }
+
+/* Дата мероприятия: только от сегодняшнего дня до 3 лет вперёд */
+(()=>{const d=$('#contactForm [name=date]');if(!d)return;const t=new Date(),f=x=>x.toISOString().slice(0,10);const m=new Date(t);m.setFullYear(t.getFullYear()+3);d.min=f(t);d.max=f(m)})();
+
+/* ===== Блестки ===== */
+(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+const mk=(host,n)=>{const l=document.createElement('div');l.className='sparkles';l.setAttribute('aria-hidden','true');
+for(let i=0;i<n;i++){const s=document.createElement('i');s.style.cssText=`left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*100).toFixed(1)}%;--s:${(Math.random()*9+5).toFixed(1)}px;animation-delay:${(Math.random()*6).toFixed(2)}s;animation-duration:${(Math.random()*3+3).toFixed(2)}s`;l.appendChild(s)}host.prepend(l)};
+$$('.hero,.page-hero,.closing').forEach(h=>mk(h,innerWidth<700?14:32))})();
